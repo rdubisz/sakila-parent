@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>edu.robson</groupId>
+    <artifactId>sakila-parent</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>sakila-mariadb</artifactId>
+  <name>experiments : sakila : mariadb</name>
+  <description>Sakila example DB using MariaDB</description>
+
+
+  <dependencies>
+    <dependency>
+      <groupId>edu.robson</groupId>
+      <artifactId>experiments-common</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>mariadb</artifactId>
+      <version>${testcontainers.version}</version>
+    </dependency>
+    <!-- JDBC connector -->
+    <dependency>
+      <groupId>org.mariadb.jdbc</groupId>
+      <artifactId>mariadb-java-client</artifactId>
+    </dependency>
+    <!-- Connection pools support for MariaDB -->
+    <dependency>
+      <groupId>org.apache.commons</groupId>
+      <artifactId>commons-dbcp2</artifactId>
+      <version>${commons-dbcp2.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-mysql</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.jooq</groupId>
+      <artifactId>jooq</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.annotation</groupId>
+      <artifactId>jakarta.annotation-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.persistence</groupId>
+      <artifactId>jakarta.persistence-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.validation</groupId>
+      <artifactId>jakarta.validation-api</artifactId>
+    </dependency>
+
+    <!-- Test dependencies -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <profile>
+      <id>codegen</id>
+      <properties>
+        <codegen.db.url>jdbc:mariadb://localhost:3307/sakila?user=dbuser&amp;password=dbsecret</codegen.db.url>
+        <codegen.db.driver>org.mariadb.jdbc.Driver</codegen.db.driver>
+        <codegen.db.type>org.jooq.meta.mariadb.MariaDBDatabase</codegen.db.type>
+        <codegen.db.user>dbuser</codegen.db.user>
+        <codegen.db.password>dbsecret</codegen.db.password>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>com.googlecode.maven-download-plugin</groupId>
+            <artifactId>download-maven-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>sakila-schema</id>
+                <phase>initialize</phase>
+                <goals>
+                  <goal>wget</goal>
+                </goals>
+                <configuration>
+                  <url>https://github.com/jOOQ/sakila/raw/main/mysql-sakila-db/mysql-sakila-schema.sql</url>
+                  <outputDirectory>${project.build.directory}</outputDirectory>
+                </configuration>
+              </execution>
+              <execution>
+                <id>sakila-data</id>
+                <phase>initialize</phase>
+                <goals>
+                  <goal>wget</goal>
+                </goals>
+                <configuration>
+                  <url>https://github.com/jOOQ/sakila/raw/main/mysql-sakila-db/mysql-sakila-insert-data.sql</url>
+                  <outputDirectory>${project.build.directory}</outputDirectory>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <artifactId>maven-antrun-plugin</artifactId>
+            <executions>
+              <execution>
+                <phase>generate-sources</phase>
+                <configuration>
+                  <target name="sakila-preparation">
+                    <!-- Flyway doesn't like dropping schema -->
+                    <replace token="DROP SCHEMA IF EXISTS sakila;"
+                             value="-- DROP SCHEMA IF EXISTS sakila;"
+                             dir="${basedir}/target">
+                      <include name="mysql-sakila-schema.sql"/>
+                    </replace>
+                    <replace token="CREATE SCHEMA sakila;"
+                             value="-- CREATE SCHEMA sakila;"
+                             dir="${basedir}/target">
+                      <include name="mysql-sakila-schema.sql"/>
+                    </replace>
+                    <replace token="CREATE TABLE "
+                             value="CREATE TABLE IF NOT EXISTS"
+                             dir="${basedir}/target">
+                      <include name="sakila-schema.sql"/>
+                    </replace>
+                    <copy file="${basedir}/target/mysql-sakila-schema.sql"
+                          tofile="${basedir}/src/main/resources/db/migration/V1_1_0__sakila-schema.sql"/>
+                    <copy file="${basedir}/target/mysql-sakila-insert-data.sql"
+                          tofile="${basedir}/src/main/resources/db/migration/V1_2_0__sakila-insert-data.sql"/>
+                  </target>
+                </configuration>
+                <goals>
+                  <goal>run</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+
+          <plugin>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-maven-plugin</artifactId>
+            <version>${flyway.version}</version>
+
+            <!-- Note that we're executing the Flyway plugin in the "generate-sources" phase -->
+            <executions>
+              <execution>
+                <phase>generate-sources</phase>
+                <goals>
+                  <goal>migrate</goal>
+                </goals>
+              </execution>
+            </executions>
+
+            <dependencies>
+              <dependency>
+                <groupId>org.mariadb.jdbc</groupId>
+                <artifactId>mariadb-java-client</artifactId>
+                <version>${mariadb-connector.version}</version>
+              </dependency>
+            </dependencies>
+
+            <!-- Note that we need to prefix the db/migration path with filesystem: to prevent Flyway
+                 from looking for our migration scripts only on the classpath -->
+            <configuration>
+              <url>${codegen.db.url}</url>
+              <user>${codegen.db.user}</user>
+              <password>${codegen.db.password}</password>
+              <locations>
+                <location>filesystem:src/main/resources/db/migration</location>
+              </locations>
+            </configuration>
+          </plugin>
+
+          <plugin>
+
+            <!-- Specify the maven code generator plugin -->
+            <groupId>org.jooq</groupId>
+            <artifactId>jooq-codegen-maven</artifactId>
+            <version>${jooq.version}</version>
+
+            <!-- The plugin should hook into the generate goal -->
+            <executions>
+              <execution>
+                <phase>generate-sources</phase>
+                <goals>
+                  <goal>generate</goal>
+                </goals>
+              </execution>
+            </executions>
+
+            <!-- Work around Maven's classloader -->
+            <dependencies>
+              <dependency>
+                <groupId>org.mariadb.jdbc</groupId>
+                <artifactId>mariadb-java-client</artifactId>
+                <version>${mariadb-connector.version}</version>
+              </dependency>
+              <dependency>
+                <groupId>org.jooq</groupId>
+                <artifactId>jooq-meta-extensions</artifactId>
+                <version>${jooq.version}</version>
+              </dependency>
+            </dependencies>
+
+            <configuration>
+              <generator>
+                <database>
+                  <name>${codegen.db.type}</name>
+                  <unsignedTypes>false</unsignedTypes>
+                </database>
+                <target>
+                  <packageName>edu.robson.experiments.mariadb.entity</packageName>
+                  <!-- <directory>target/generated-sources/jooq</directory> -->
+                  <directory>src/main/java</directory>
+                </target>
+                <generate>
+                  <generatedAnnotationType>DETECT_FROM_JDK</generatedAnnotationType>
+
+                  <validationAnnotations>true</validationAnnotations>
+                  <nullableAnnotation>true</nullableAnnotation>
+                  <nullableAnnotationType>jakarta.validation.constraints.Null</nullableAnnotationType>
+                  <nonnullAnnotation>true</nonnullAnnotation>
+                  <nonnullAnnotationType>jakarta.validation.constraints.NotNull</nonnullAnnotationType>
+
+                  <pojos>true</pojos>
+                  <pojosAsJavaRecordClasses>true</pojosAsJavaRecordClasses>
+                  <pojosToString>true</pojosToString>
+                  <pojosEqualsAndHashCode>true</pojosEqualsAndHashCode>
+                  <daos>true</daos>
+
+                  <constructorPropertiesAnnotation>true</constructorPropertiesAnnotation>
+                  <constructorPropertiesAnnotationOnPojos>true</constructorPropertiesAnnotationOnPojos>
+                  <constructorPropertiesAnnotationOnRecords>true</constructorPropertiesAnnotationOnRecords>
+                </generate>
+              </generator>
+              <jdbc>
+                <driver>${codegen.db.driver}</driver>
+                <url>${codegen.db.url}</url>
+                <user>${codegen.db.user}</user>
+                <password>${codegen.db.password}</password>
+
+                <!-- You can also pass user/password and other JDBC properties in the optional properties tag: -->
+                <properties>
+                  <property><key>user</key><value>${codegen.db.user}</value></property>
+                  <property><key>password</key><value>${codegen.db.password}</value></property>
+                </properties>
+              </jdbc>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+
+</project>

@@ -1,0 +1,34 @@
+services:
+
+  db:
+    image: mariadb:12.0.2
+    restart: "no"
+    ports:
+      - "3307:3306"
+    environment:
+      MARIADB_USER: dbuser
+      MARIADB_PASSWORD: dbsecret
+      MARIADB_ROOT_PASSWORD: dbsecret
+      MARIADB_DATABASE: sakila
+    healthcheck:
+      test: mysql --user=dbuser --password=dbsecret -e 'SELECT 1;' sakila
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+  adminer:
+    image: michalhosna/adminer
+    restart: "no"
+    ports:
+      - "10001:8080"
+    environment:
+      ADMINER_SERVER: db
+      ADMINER_USERNAME: dbuser
+      ADMINER_PASSWORD: dbsecret
+      ADMINER_DB: sakila
+      ADMINER_DRIVER: server
+      ADMINER_AUTOLOGIN: 1
+      ADMINER_NAME: Adminer for dockerized MariaDB
+    depends_on:
+      db:
+        condition: service_healthy
