@@ -12,8 +12,8 @@
 
     <artifactId>sakila-vaadin</artifactId>
     <packaging>jar</packaging>
-    <name>experiments : sakila : ui</name>
-    <description>Sakila web UI experiments</description>
+    <name>sakila : vaadin-ui</name>
+    <description>Sakila web UI using Vaadin</description>
 
     <dependencies>
         <dependency>

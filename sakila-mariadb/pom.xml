@@ -11,7 +11,7 @@
   </parent>
 
   <artifactId>sakila-mariadb</artifactId>
-  <name>experiments : sakila : mariadb</name>
+  <name>sakila : mariadb</name>
   <description>Sakila example DB using MariaDB</description>
 
 
